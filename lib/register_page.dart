@@ -1,67 +1,112 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-// Instancia global de supabase
 final supabase = Supabase.instance.client;
 
 class RegisterPage extends StatefulWidget {
-  const RegisterPage({Key? key}) : super(key: key);
+  const RegisterPage({super.key});
 
   @override
   State<RegisterPage> createState() => _RegisterPageState();
-  
 }
 
 class _RegisterPageState extends State<RegisterPage> {
   final _formKey = GlobalKey<FormState>();
 
-
-  // Controladores para los campos
   final TextEditingController nombreController = TextEditingController();
   final TextEditingController correoController = TextEditingController();
+  final TextEditingController telefonoController = TextEditingController();
   final TextEditingController contrasenaController = TextEditingController();
   final TextEditingController confirmarContrasenaController = TextEditingController();
 
   bool _obscurePassword = true;
+  bool _aceptaTerminos = false;
+
+  final RegExp passwordRegExp =
+      RegExp(r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\W).{6,}$');
 
   Future<void> _registrarUsuario() async {
-  if (_formKey.currentState!.validate()) {
+    if (!_formKey.currentState!.validate()) return;
+
+    if (!_aceptaTerminos) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Debes aceptar los términos y condiciones')),
+      );
+      return;
+    }
+
     if (contrasenaController.text != confirmarContrasenaController.text) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Las contraseñas no coinciden')),
       );
       return;
-      
     }
 
     try {
-      // 1️⃣ Crear usuario en Supabase Auth
+      // Crear usuario en Supabase Auth
       final authResponse = await supabase.auth.signUp(
         email: correoController.text.trim(),
         password: contrasenaController.text.trim(),
+        data: {
+          'nombre': nombreController.text.trim(),
+          'telefono': telefonoController.text.trim(),
+        },
+        emailRedirectTo: 'numiscol://login-callback',
       );
 
       final user = authResponse.user;
+      
+
       if (user == null) {
-        throw Exception("No se pudo crear el usuario en Auth");
+        throw Exception("No se pudo crear el usuario.");
       }
 
-      // 2️⃣ Insertar datos en la tabla usuarios
-      final response = await supabase.from('usuarios').insert({
-        'auth_id': user.id, // Guardamos el UUID de Auth
-        'nombre': nombreController.text.trim(),
-        'email': correoController.text.trim(),
-        'password_hash': contrasenaController.text.trim(),
-        'role_id': 1, // rol por defecto
-      });
+      // Insertar datos del usuario en la tabla 'usuarios'
+      try {
+        await supabase.from('usuarios').insert({
+          'id': user.id,
+          'nombre': nombreController.text.trim(),
+          'email': correoController.text.trim(),
+          'telefono': telefonoController.text.trim(),
+        });
+        print("✅ Usuario insertado correctamente en la tabla usuarios.");
+      } catch (e) {
+        print("⚠️ Error al insertar en usuarios: $e");
+      }
 
-      if (response != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Registro exitoso')),
+      // Crear colección por defecto para ese usuario
+      try {
+        await supabase.from('colecciones').insert({
+          'usuario_id': user.id,
+          'nombre': 'Mi Colección',
+          'descripcion': 'Colección creada automáticamente al registrarte',
+        });
+        print("✅ Colección creada correctamente para el usuario ${user.id}");
+      } catch (e) {
+        print("⚠️ Error al crear colección: $e");
+      }
+
+      // Mostrar diálogo de confirmación
+      if (mounted) {
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text("¡Registro exitoso!"),
+            content: const Text(
+              "Se ha enviado un enlace de verificación a tu correo electrónico.\n\n"
+              "Por favor revisa tu bandeja de entrada y verifica tu cuenta antes de iniciar sesión.",
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  Navigator.pushReplacementNamed(context, '/login');
+                },
+                child: const Text("Entendido"),
+              ),
+            ],
+          ),
         );
-
-        // Navegar al login después del registro
-        Navigator.pushReplacementNamed(context, '/login');
       }
     } catch (error) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -69,20 +114,18 @@ class _RegisterPageState extends State<RegisterPage> {
       );
     }
   }
-}
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFF914D), // Color de fondo estilo mockup
-            appBar: AppBar(
+      backgroundColor: const Color(0xFFFF914D),
+      appBar: AppBar(
         backgroundColor: const Color(0xFFFF914D),
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
           onPressed: () {
             Navigator.pushReplacementNamed(context, '/login');
-            // 👆 Aquí cambias '/login' por la ruta de tu pantalla inicial
           },
         ),
       ),
@@ -104,7 +147,6 @@ class _RegisterPageState extends State<RegisterPage> {
               ),
               const SizedBox(height: 20),
 
-              // Campo Nombre
               TextFormField(
                 controller: nombreController,
                 decoration: InputDecoration(
@@ -121,7 +163,6 @@ class _RegisterPageState extends State<RegisterPage> {
               ),
               const SizedBox(height: 15),
 
-              // Campo Correo
               TextFormField(
                 controller: correoController,
                 decoration: InputDecoration(
@@ -139,7 +180,23 @@ class _RegisterPageState extends State<RegisterPage> {
               ),
               const SizedBox(height: 15),
 
-              // Campo Contraseña
+              TextFormField(
+                controller: telefonoController,
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.phone),
+                  labelText: "Número de celular",
+                  filled: true,
+                  fillColor: Colors.orange[100],
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                keyboardType: TextInputType.phone,
+                validator: (value) =>
+                    value == null || value.isEmpty ? "Ingrese su número de celular" : null,
+              ),
+              const SizedBox(height: 15),
+
               TextFormField(
                 controller: contrasenaController,
                 obscureText: _obscurePassword,
@@ -162,14 +219,17 @@ class _RegisterPageState extends State<RegisterPage> {
                     },
                   ),
                 ),
-                validator: (value) =>
-                    value != null && value.length < 6 ? "La contraseña debe tener al menos 6 caracteres" : null,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return "Ingrese una contraseña";
+                  } else if (!passwordRegExp.hasMatch(value)) {
+                    return "Debe tener mayúscula, minúscula, símbolo y 6 caracteres";
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 15),
 
-              
-
-              // Confirmar Contraseña
               TextFormField(
                 controller: confirmarContrasenaController,
                 obscureText: true,
@@ -185,14 +245,51 @@ class _RegisterPageState extends State<RegisterPage> {
                 validator: (value) =>
                     value == null || value.isEmpty ? "Confirme su contraseña" : null,
               ),
+              const SizedBox(height: 20),
+
+              Row(
+                children: [
+                  Checkbox(
+                    value: _aceptaTerminos,
+                    activeColor: Colors.red[900],
+                    onChanged: (value) {
+                      setState(() {
+                        _aceptaTerminos = value ?? false;
+                      });
+                    },
+                  ),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () {
+                        Navigator.pushNamed(context, '/terminos');
+                      },
+                      child: const Text.rich(
+                        TextSpan(
+                          text: 'Acepto los ',
+                          style: TextStyle(fontSize: 14),
+                          children: [
+                            TextSpan(
+                              text: 'Términos y Condiciones',
+                              style: TextStyle(
+                                color: Colors.blue,
+                                decoration: TextDecoration.underline,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 25),
 
-              // Botón de registro
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.red[900],
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 80, vertical: 15),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 80, vertical: 15),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),

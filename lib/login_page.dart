@@ -39,15 +39,16 @@ class _LoginPageState extends State<LoginPage> {
         password: _passCtrl.text,
       );
 
-      // Manejo según la API: si hay session/usuario, login ok
       if (res.session != null || res.user != null) {
         if (!mounted) return;
         Navigator.pushReplacementNamed(context, '/home');
       } else {
-        setState(() => _errorMsg = 'Credenciales incorrectas');
+        setState(() => _errorMsg = 'Usuario o contraseña incorrectos.');
       }
+    } on AuthException catch (_) {
+      setState(() => _errorMsg = 'Usuario o contraseña incorrectos.');
     } catch (e) {
-      setState(() => _errorMsg = e.toString());
+      setState(() => _errorMsg = 'Ocurrió un error. Intente nuevamente.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -66,7 +67,6 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     try {
-      // En algunas versiones devuelve void / en otras una respuesta; usamos try/catch
       await _supabase.auth.resetPasswordForEmail(email);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -94,7 +94,7 @@ class _LoginPageState extends State<LoginPage> {
         prefixIcon: Icon(icon, color: Colors.brown.shade700),
         hintText: hint,
         filled: true,
-        fillColor: const Color(0xFFF0CDBD), // tono claro campo
+        fillColor: const Color(0xFFF0CDBD),
         contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
@@ -106,13 +106,11 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    // Colores basados en el mockup
-    const bgColor = Color(0xFFF58F64); // naranja claro de fondo
-    const fieldColor = Color(0xFFF0CDBD);
-    const btnColor = Color(0xFF7B0F0F); // rojo oscuro botón
+    const bgColor = Color(0xFFF58F64);
+    const btnColor = Color(0xFF7B0F0F);
 
     return Scaffold(
-      backgroundColor: const Color.from(alpha: 1, red: 0.961, green: 0.561, blue: 0.392),
+      backgroundColor: const Color.fromARGB(255, 245, 143, 100),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -120,7 +118,7 @@ class _LoginPageState extends State<LoginPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Logo circular grande
+                // Logo circular
                 Container(
                   margin: const EdgeInsets.only(bottom: 22),
                   child: CircleAvatar(
@@ -128,22 +126,25 @@ class _LoginPageState extends State<LoginPage> {
                     backgroundColor: Colors.orange,
                     child: ClipOval(
                       child: Image.asset(
-                        'assets/logo.png', // coloca tu logo aquí
+                        'assets/logo.png',
                         width: 130,
                         height: 130,
                         fit: BoxFit.contain,
-                        errorBuilder: (ctx, err, st) => const Icon(Icons.monetization_on, size: 72, color: Colors.white),
+                        errorBuilder: (ctx, err, st) => const Icon(
+                          Icons.monetization_on,
+                          size: 72,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
                 ),
 
-                // Campos dentro de columna con separación
+                // Campos
                 Form(
                   key: _formKey,
                   child: Column(
                     children: [
-                      // Email
                       _inputField(
                         controller: _emailCtrl,
                         hint: 'Correo electrónico',
@@ -155,8 +156,6 @@ class _LoginPageState extends State<LoginPage> {
                         },
                       ),
                       const SizedBox(height: 12),
-
-                      // Password
                       _inputField(
                         controller: _passCtrl,
                         hint: 'Contraseña',
@@ -181,17 +180,23 @@ class _LoginPageState extends State<LoginPage> {
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
                           child: _loading
-                              ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                              ? const SizedBox(
+                                  height: 18,
+                                  width: 18,
+                                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                )
                               : const Text('Iniciar sesión', style: TextStyle(fontSize: 16)),
                         ),
                       ),
-
                       const SizedBox(height: 14),
 
-                      // Enlaces registro / recuperar
+                      // Enlaces
                       GestureDetector(
                         onTap: () => Navigator.pushNamed(context, '/register'),
-                        child: const Text('¿Aún no tienes cuenta? Regístrate', style: TextStyle(decoration: TextDecoration.underline, color: Colors.white)),
+                        child: const Text(
+                          '¿Aún no tienes cuenta? Regístrate',
+                          style: TextStyle(decoration: TextDecoration.underline, color: Colors.white),
+                        ),
                       ),
                       const SizedBox(height: 8),
                       GestureDetector(
@@ -201,76 +206,76 @@ class _LoginPageState extends State<LoginPage> {
 
                       const SizedBox(height: 18),
 
-                      // Mensaje de error si existe
                       if (_errorMsg != null)
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
                           margin: const EdgeInsets.only(top: 6),
-                          decoration: BoxDecoration(color: Colors.red.shade100, borderRadius: BorderRadius.circular(8)),
+                          decoration: BoxDecoration(
+                            color: Colors.red.shade100,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                           child: Text(_errorMsg!, style: const TextStyle(color: Colors.red)),
                         ),
-
                       const SizedBox(height: 18),
 
                       // Divider y redes sociales
                       const Divider(color: Colors.white54),
                       const SizedBox(height: 12),
-                      const Text('O ingresa a través de', style: TextStyle(color: Colors.white70)),
-                      const SizedBox(height: 12),
-
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          // Iconos sociales (assets)
-                          GestureDetector(
-                            onTap: () {
-                              // Implementar social login más adelante
-                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Social login no configurado aún')));
-                            },
-                            child: CircleAvatar(
-                              radius: 22,
-                              backgroundColor: bgColor,
-                              child: Padding(
-                                padding: const EdgeInsets.all(6.0),
-                                child: Image.asset('assets/google.png', width: 28, height: 28, fit: BoxFit.contain, errorBuilder: (_,__,___) => const Icon(Icons.g_mobiledata)),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          GestureDetector(
-                            onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Social login no configurado aún'))),
-                            child: CircleAvatar(
-                              radius: 22,
-                              backgroundColor: bgColor,
-                              child: Padding(
-                                padding: const EdgeInsets.all(6.0),
-                                child: Image.asset('assets/facebook.png', width: 26, height: 26, fit: BoxFit.contain, errorBuilder: (_,__,___) => const Icon(Icons.facebook)),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          GestureDetector(
-                            onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Social login no configurado aún'))),
-                            child: CircleAvatar(
-                              radius: 22,
-                              backgroundColor: bgColor,
-                              child: Padding(
-                                padding: const EdgeInsets.all(6.0),
-                                child: Image.asset('assets/x.png', width: 26, height: 26, fit: BoxFit.contain, errorBuilder: (_,__,___) => const Icon(Icons.alternate_email)),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
                     ],
                   ),
                 ),
+                const SizedBox(height: 30),
 
-                const SizedBox(height: 20),
-                const Text('NumisCOL • Colombia', style: TextStyle(color: Colors.white70)),
+                // Marca y enlace de Términos
+                Column(
+                  children: [
+                    
+                    const SizedBox(height: 8),
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.pushNamed(context, '/terminos');
+                      },
+                      child: const Text(
+                        'Términos y Condiciones',
+                        style: TextStyle(
+                          color: Colors.blueAccent,
+                          decoration: TextDecoration.underline,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                    const Text(
+                      'NumisCOL • Colombia',
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                  ],
+                ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Widget auxiliar para botones sociales
+  Widget _socialButton(String asset, IconData fallback) {
+    return GestureDetector(
+      onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Social login no configurado aún')),
+      ),
+      child: CircleAvatar(
+        radius: 22,
+        backgroundColor: const Color(0xFFF58F64),
+        child: Padding(
+          padding: const EdgeInsets.all(6.0),
+          child: Image.asset(
+            asset,
+            width: 28,
+            height: 28,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => Icon(fallback),
           ),
         ),
       ),
